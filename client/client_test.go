@@ -109,6 +109,34 @@ func TestCharsetFromHeaders(t *testing.T) {
 	}
 }
 
+func TestCharsetUnknownContentLength(t *testing.T) {
+	for _, tt := range []struct {
+		name, body, encoding, want string
+	}{
+		{"response charset", "\xcf\xf0\xe8\xe2\xe5\xf2", "", "Привет"},
+		{"explicit encoding", "G\xfcltekin", "windows-1254", "Gültekin"},
+		{"empty body", "", "", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/plain; charset=windows-1251")
+				w.(http.Flusher).Flush() // Send headers before the body length is known.
+				fmt.Fprint(w, tt.body)
+			}))
+			defer ts.Close()
+
+			req, _ := NewRequest("GET", ts.URL, nil)
+			req.Encoding = tt.encoding
+			res, err := newClientDefault().DoRequest(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assert.Equal(t, int64(-1), res.ContentLength)
+			assert.Equal(t, tt.want, string(res.Body))
+		})
+	}
+}
+
 func TestCharsetFromBody(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
