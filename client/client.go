@@ -137,16 +137,19 @@ func (c *Client) doRequestClient(req *Request) (*Response, error) {
 	bodyReader := io.LimitReader(resp.Body, c.opt.MaxBodySize)
 
 	// Decode response
-	if resp.Request.Method != "HEAD" && resp.ContentLength > 0 {
+	if resp.Request.Method != "HEAD" && resp.ContentLength != 0 {
 		if req.Encoding != "" {
 			if enc, _ := charset.Lookup(req.Encoding); enc != nil {
 				bodyReader = transform.NewReader(bodyReader, enc.NewDecoder())
 			}
 		} else {
 			if !c.opt.CharsetDetectDisabled {
-				contentType := req.Header.Get("Content-Type")
+				contentType := resp.Header.Get("Content-Type")
 				bodyReader, err = charset.NewReader(bodyReader, contentType)
-				if err != nil {
+				if err == io.EOF {
+					// A response with unknown length can still be empty.
+					bodyReader = http.NoBody
+				} else if err != nil {
 					return nil, fmt.Errorf("charset detection error on content-type %s: %w", contentType, err)
 				}
 			}
