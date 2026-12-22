@@ -118,7 +118,7 @@ func TestCharsetUnknownContentLength(t *testing.T) {
 		{"empty body", "", "", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "text/plain; charset=windows-1251")
 				w.(http.Flusher).Flush() // Send headers before the body length is known.
 				fmt.Fprint(w, tt.body)
